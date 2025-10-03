@@ -1,69 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { useAccountStore } from '../stores/accountStore'
 
-interface Account {
-  id: number
-  tags: string
-  type: string
-  login: string
-  password: string
-  showPassword: boolean
-  errors: {
-    tags: boolean
-    login: boolean
-    password: boolean
-  }
-}
-
-const data = ref<Account[]>([
-  { id: 1, tags: 'XXX', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false, errors: { tags: false, login: false, password: false } },
-  { id: 2, tags: 'XXX; YYYYYYYYY; IIIIIIII; MMMMMMMMM', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false, errors: { tags: false, login: false, password: false } },
-  { id: 3, tags: 'XXX', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false, errors: { tags: false, login: false, password: false } },
-  { id: 4, tags: 'Значение', type: 'LDAP', login: 'Значение', password: '', showPassword: false, errors: { tags: false, login: false, password: false } },
-  { id: 5, tags: 'Значение', type: 'LDAP', login: 'Значение', password: '', showPassword: false, errors: { tags: false, login: false, password: false } }
-])
-
-const validateField = (account_valid: Account, field: 'tags' | 'login' | 'password') => {
-  switch (field) {
-    case 'tags':
-      account_valid.errors.tags = account_valid.tags.length > 50
-      break
-    case 'login':
-      account_valid.errors.login = account_valid.login.trim() === '' || account_valid.login.length > 100
-      break
-    case 'password':
-      if (account_valid.type !== 'LDAP') {
-        account_valid.errors.password = account_valid.password.trim() === '' || account_valid.password.length > 100
-      } else {
-        account_valid.errors.password = false
-      }
-      break
-  }
-}
-
-const addAccount = () => {
-  const newId = Math.max(...data.value.map(r => r.id), 0) + 1
-  data.value.push({
-    id: newId,
-    tags: '',
-    type: 'Локальная',
-    login: '',
-    password: '',
-    showPassword: false,
-    errors: { tags: false, login: false, password: false }
-  })
-}
-
-const deleteAccount = (id: number) => {
-  data.value = data.value.filter(r => r.id !== id)
-}
-
-const togglePasswordVisibility = (id: number) => {
-  const account = data.value.find(r => r.id === id)
-  if (account) {
-    account.showPassword = !account.showPassword
-  }
-}
+const accountStore = useAccountStore()
+const { accounts, validateField, addAccount, deleteAccount, togglePasswordVisibility } = accountStore
 </script>
 
 <template>
@@ -87,7 +26,7 @@ const togglePasswordVisibility = (id: number) => {
     </div>
 
     <div class="data">
-      <div v-for="account in data" :key="account.id" class="account-row">
+      <div v-for="account in accounts" :key="account.id" class="account-row">
         <input
           v-model="account.tags"
           type="text"
@@ -116,7 +55,7 @@ const togglePasswordVisibility = (id: number) => {
 
         <div v-if="account.type !== 'LDAP'" class="password-field">
           <input
-            type="password"
+            :type="account.showPassword ? 'text' : 'password'"
             v-model="account.password"
             :class="['input-password', { 'input-error': account.errors.password }]"
             placeholder="Пароль"
