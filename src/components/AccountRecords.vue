@@ -1,52 +1,76 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-interface AccountRecord {
+interface Account {
   id: number
   tags: string
   type: string
   login: string
   password: string
   showPassword: boolean
+  errors: {
+    tags: boolean
+    login: boolean
+    password: boolean
+  }
 }
 
-const records = ref<AccountRecord[]>([
-  { id: 1, tags: 'XXX', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false },
-  { id: 2, tags: 'XXX; YYYYYYYYY; IIIIIIII; MMMMMMMMM', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false },
-  { id: 3, tags: 'XXX', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false },
-  { id: 4, tags: 'Значение', type: 'LDAP', login: 'Значение', password: '', showPassword: false },
-  { id: 5, tags: 'Значение', type: 'LDAP', login: 'Значение', password: '', showPassword: false }
+const data = ref<Account[]>([
+  { id: 1, tags: 'XXX', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false, errors: { tags: false, login: false, password: false } },
+  { id: 2, tags: 'XXX; YYYYYYYYY; IIIIIIII; MMMMMMMMM', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false, errors: { tags: false, login: false, password: false } },
+  { id: 3, tags: 'XXX', type: 'Локальная', login: 'Значение', password: '••••••', showPassword: false, errors: { tags: false, login: false, password: false } },
+  { id: 4, tags: 'Значение', type: 'LDAP', login: 'Значение', password: '', showPassword: false, errors: { tags: false, login: false, password: false } },
+  { id: 5, tags: 'Значение', type: 'LDAP', login: 'Значение', password: '', showPassword: false, errors: { tags: false, login: false, password: false } }
 ])
 
-const addRecord = () => {
-  const newId = Math.max(...records.value.map(r => r.id), 0) + 1
-  records.value.push({
+const validateField = (account_valid: Account, field: 'tags' | 'login' | 'password') => {
+  switch (field) {
+    case 'tags':
+      account_valid.errors.tags = account_valid.tags.length > 50
+      break
+    case 'login':
+      account_valid.errors.login = account_valid.login.trim() === '' || account_valid.login.length > 100
+      break
+    case 'password':
+      if (account_valid.type !== 'LDAP') {
+        account_valid.errors.password = account_valid.password.trim() === '' || account_valid.password.length > 100
+      } else {
+        account_valid.errors.password = false
+      }
+      break
+  }
+}
+
+const addAccount = () => {
+  const newId = Math.max(...data.value.map(r => r.id), 0) + 1
+  data.value.push({
     id: newId,
     tags: '',
     type: 'Локальная',
     login: '',
     password: '',
-    showPassword: false
+    showPassword: false,
+    errors: { tags: false, login: false, password: false }
   })
 }
 
-const deleteRecord = (id: number) => {
-  records.value = records.value.filter(r => r.id !== id)
+const deleteAccount = (id: number) => {
+  data.value = data.value.filter(r => r.id !== id)
 }
 
 const togglePasswordVisibility = (id: number) => {
-  const record = records.value.find(r => r.id === id)
-  if (record) {
-    record.showPassword = !record.showPassword
+  const account = data.value.find(r => r.id === id)
+  if (account) {
+    account.showPassword = !account.showPassword
   }
 }
 </script>
 
 <template>
-  <div class="account-records">
+  <div class="account-data">
     <div class="header">
       <h2>Учетные записи</h2>
-      <button class="add-btn" @click="addRecord"><p class="plus">+</p></button>
+      <button class="add-btn" @click="addAccount"><p class="plus">+</p></button>
     </div>
 
     <div class="info-banner">
@@ -62,47 +86,56 @@ const togglePasswordVisibility = (id: number) => {
       <div class="col-actions"></div>
     </div>
 
-    <div class="records">
-      <div v-for="record in records" :key="record.id" class="record-row">
+    <div class="data">
+      <div v-for="account in data" :key="account.id" class="account-row">
         <input
-          v-model="record.tags"
+          v-model="account.tags"
           type="text"
-          class="input-tags"
+          :class="['input-tags', { 'input-error': account.errors.tags }]"
           placeholder="Метка"
+          maxlength="50"
+          @blur="validateField(account, 'tags')"
         />
 
-        <select v-model="record.type" class="select-type">
+        <select v-model="account.type" class="select-type">
           <option>Локальная</option>
           <option>LDAP</option>
         </select>
 
         <input
-          v-model="record.login"
+          v-model="account.login"
           type="text"
-          :class="record.type === 'LDAP' ? 'input-login-ldap' : 'input-login'"
+          :class="[
+            account.type === 'LDAP' ? 'input-login-ldap' : 'input-login',
+            { 'input-error': account.errors.login }
+          ]"
           placeholder="Логин"
+          maxlength="100"
+          @blur="validateField(account, 'login')"
         />
 
-        <div v-if="record.type !== 'LDAP'" class="password-field">
+        <div v-if="account.type !== 'LDAP'" class="password-field">
           <input
             type="password"
-            v-model="record.password"
-            class="input-password"
+            v-model="account.password"
+            :class="['input-password', { 'input-error': account.errors.password }]"
             placeholder="Пароль"
+            maxlength="100"
+            @blur="validateField(account, 'password')"
           />
           <button
             class="toggle-password"
-            @click="togglePasswordVisibility(record.id)"
+            @click="togglePasswordVisibility(account.id)"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
               <circle cx="12" cy="12" r="3"/>
-              <line v-if="!record.showPassword" x1="3" y1="3" x2="21" y2="21"/>
+              <line v-if="!account.showPassword" x1="3" y1="3" x2="21" y2="21"/>
             </svg>
           </button>
         </div>
 
-        <button class="delete-btn" @click="deleteRecord(record.id)">
+        <button class="delete-btn" @click="deleteAccount(account.id)">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"/>
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -114,7 +147,7 @@ const togglePasswordVisibility = (id: number) => {
 </template>
 
 <style scoped>
-.account-records {
+.account-data {
   padding: 20px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
@@ -195,13 +228,13 @@ const togglePasswordVisibility = (id: number) => {
   text-align: initial;
 }
 
-.records {
+.data {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.record-row {
+.account-row {
   display: grid;
   grid-template-columns: 0.9fr 0.5fr 0.9fr 1.05fr 30px;
   gap: 12px;
@@ -220,6 +253,10 @@ input, select {
 input:focus, select:focus {
   outline: none;
   border-color: #4a9eff;
+}
+
+.input-error {
+  border-color: #ff4444 !important;
 }
 
 .input-tags {
